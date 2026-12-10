@@ -1,0 +1,66 @@
+name: 4-Layer CI Quality Gates
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  layer-1-static-and-ai-unit:
+    name: "Layer 1: Typecheck & AI/MCP Unit Tests"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run test:ai
+
+  layer-2-api-contracts:
+    name: "Layer 2: API & Zod Contract Suite"
+    needs: layer-1-static-and-ai-unit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright test --project=api
+
+  layer-3-sharded-ui-e2e:
+    name: "Layer 3: Sharded Playwright UI E2E"
+    needs: layer-2-api-contracts
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1/2, 2/2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --project=chromium --shard=${{ matrix.shard }}
+      - name: Run AI Failure Triage & Quality Gate
+        if: always()
+        run: |
+          npm run ai:triage
+          cat test-results/ai-triage-summary.md >> "$GITHUB_STEP_SUMMARY"
+          npm run ai:gate
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report-shard-${{ strategy.job-index }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
