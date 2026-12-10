@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "qa-mcp-copilot": {
+      "command": "npx",
+      "args": ["tsx", "mcp-server/server.ts"],
+      "cwd": "/path/to/playwright-ai-quality-platform"
+    }
+  }
+}
