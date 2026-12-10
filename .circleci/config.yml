@@ -1,0 +1,38 @@
+version: 2.1
+
+jobs:
+  playwright-parallel-quality-gate:
+    docker:
+      - image: mcr.microsoft.com/playwright:v1.51.0-noble
+    parallelism: 2
+    steps:
+      - checkout
+      - run:
+          name: Install dependencies
+          command: npm ci
+      - run:
+          name: Typecheck and AI Engine unit verification
+          command: |
+            npm run typecheck
+            npm run test:ai
+      - run:
+          name: Execute Playwright sharded suite
+          command: |
+            SHARD_INDEX=$((CIRCLE_NODE_INDEX + 1))
+            npx playwright test --shard=${SHARD_INDEX}/${CIRCLE_NODE_TOTAL}
+      - run:
+          name: AI Failure Triage & Threshold Quality Gate
+          when: always
+          command: |
+            npm run ai:triage
+            npm run ai:gate
+      - store_artifacts:
+          path: playwright-report
+      - store_artifacts:
+          path: test-results
+
+workflows:
+  version: 2
+  release-quality-gates:
+    jobs:
+      - playwright-parallel-quality-gate
