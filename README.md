@@ -14,8 +14,10 @@ flowchart LR
   L1 --> L2["Layer 2: API & Zod Contract Suite"]
   L2 --> L3["Layer 3: Sharded Playwright UI + Fault Injection"]
   L3 --> AI["AI Triage Engine & MCP Copilot"]
-  AI --> L4["Layer 4: Threshold Quality Gate (PASS / HOLD)"]
-  L4 --> CI["GitHub Actions / CircleCI / Docker"]
+  L1 --> EV["Layer 4: AI Agent & RAG CI Eval Gate"]
+  AI --> GATE["Threshold Release Gate (PASS / HOLD)"]
+  EV --> GATE
+  GATE --> CI["GitHub Actions / CircleCI / Docker"]
 ```
 
 ## Key Capabilities
@@ -27,7 +29,8 @@ flowchart LR
 | **Contract & Schema Enforcement** | Strict `Zod` contract schemas (`src/contracts/schemas.ts`) that catch breaking backend DTO / OpenAPI schema drift before merge. |
 | **AI Failure Triage Engine** | Parses Playwright JSON artifacts (`src/ai/triageEngine.ts`), classifies failures (`API_CONTRACT_BREAK`, `SELECTOR_DRIFT`, `NETWORK_TIMEOUT_FLAKE`, `ASSERTION_REGRESSION`, `ENV_INFRA`), estimates flake probability, and computes a release risk score. |
 | **Spec-to-Test Generator** | Converts structured acceptance specs (`specs/checkout-acceptance.json`) into Playwright TypeScript specs and Gherkin BDD features (`src/ai/specToTestGenerator.ts`). |
-| **MCP Server for AI Coding Agents** | Native JSON-RPC 2.0 stdio **MCP Server** (`mcp-server/server.ts`) exposing 4 QA tools directly to **Claude Code**, **Cursor**, and **Windsurf**. |
+| **AI Agent & RAG CI Eval Harness** | Golden eval dataset (`evals/datasets/ecommerce-support-eval.json`) + deterministic eval runner (`src/evals/evalRunner.ts`) scoring RAG groundedness, context recall, tool-call accuracy, prompt-injection & PII safety, Zod structured-output compliance, and p95 latency as a merge-blocking CI gate. |
+| **MCP Server for AI Coding Agents** | Native JSON-RPC 2.0 stdio **MCP Server** (`mcp-server/server.ts`) exposing 5 QA & Eval tools directly to **Claude Code**, **Cursor**, and **Windsurf**. |
 | **4-Layer CI Quality Gates** | Threshold-based release gate (`src/ai/qualityGate.ts`) integrated into both **GitHub Actions** (`.github/workflows/ci-quality-gates.yml`) and **CircleCI** (`.circleci/config.yml`), plus **Docker** and a **JMeter** performance test plan (`perf/checkout-load-test.jmx`). |
 
 ---
@@ -50,7 +53,10 @@ npm test
 npm run ai:triage
 npm run ai:gate
 
-# 5. Generate Playwright spec & Gherkin feature from an acceptance spec
+# 5. Run AI Agent & RAG CI Eval Gate
+npm run eval:ci
+
+# 6. Generate Playwright spec & Gherkin feature from an acceptance spec
 npm run ai:generate
 ```
 
@@ -77,6 +83,7 @@ Add the server definition from [`mcp-server/mcp-config.example.json`](./mcp-serv
 2. `evaluate_release_gate` — Evaluates pass rate, blocking failures, flaky budget, contract integrity, and AI risk score (`PASS` / `HOLD`).
 3. `generate_playwright_tests` — Scaffolds Playwright TypeScript tests and Gherkin BDD scenarios from an acceptance spec.
 4. `audit_test_flakiness` — Inspects raw run payloads to surface unstable specs and calculate release risk.
+5. `run_ai_agent_evals` — Executes the AI Agent & RAG CI Evaluation Harness (groundedness, recall, tool-calling accuracy, prompt-injection/PII safety, Zod schema compliance, p95 latency) and returns a Markdown scorecard.
 
 ---
 

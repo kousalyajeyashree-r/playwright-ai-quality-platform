@@ -18,6 +18,7 @@
     "ai:triage": "npx tsx src/ai/cli.ts triage",
     "ai:gate": "npx tsx src/ai/cli.ts gate",
     "ai:generate": "npx tsx src/ai/cli.ts generate specs/checkout-acceptance.json",
+    "eval:ci": "npx tsx src/evals/cli.ts",
     "mcp:start": "npx tsx mcp-server/server.ts",
     "test:ai": "npx tsx tests/unit/ai-engine.test.ts",
     "typecheck": "tsc --noEmit"
