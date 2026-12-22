@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import { analyzePlaywrightReport, analyzeReportFile, formatTriageMarkdown } from '../src/ai/triageEngine';
 import { evaluateQualityGate } from '../src/ai/qualityGate';
 import { generateGherkinFeature, generatePlaywrightSpecCode, type AcceptanceSpec } from '../src/ai/specToTestGenerator';
+import { formatEvalMarkdown, runAiEvalFile } from '../src/evals/evalRunner';
 
 interface JsonRpcRequest {
   jsonrpc: '2.0';
@@ -66,6 +67,20 @@ const TOOLS = [
       required: ['reportJson'],
     },
   },
+  {
+    name: 'run_ai_agent_evals',
+    description:
+      'Run the AI Agent & RAG CI Evaluation Harness (groundedness, context recall, tool-call accuracy, prompt-injection/PII safety, Zod schema compliance, and p95 latency gate).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        datasetPath: {
+          type: 'string',
+          description: 'Path to eval dataset JSON (default: evals/datasets/ecommerce-support-eval.json)',
+        },
+      },
+    },
+  },
 ];
 
 function send(message: Record<string, unknown>): void {
@@ -116,6 +131,14 @@ function handleToolCall(name: string, args: Record<string, unknown>): { content:
     const triage = analyzePlaywrightReport((args.reportJson || {}) as Record<string, unknown>);
     return {
       content: [{ type: 'text', text: JSON.stringify(triage, null, 2) }],
+    };
+  }
+
+  if (name === 'run_ai_agent_evals') {
+    const datasetPath = String(args.datasetPath || 'evals/datasets/ecommerce-support-eval.json');
+    const report = runAiEvalFile(datasetPath);
+    return {
+      content: [{ type: 'text', text: formatEvalMarkdown(report) }],
     };
   }
 
