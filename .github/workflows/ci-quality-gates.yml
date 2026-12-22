@@ -64,3 +64,25 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 14
+
+  layer-4-ai-agent-ci-evals:
+    name: "Layer 4: AI Agent & RAG CI Eval Gate"
+    needs: layer-1-static-and-ai-unit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Execute AI Agent & RAG Eval Harness
+        run: |
+          npm run eval:ci
+          cat test-results/ai-eval-scorecard.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ai-eval-scorecard
+          path: test-results/ai-eval-*
+          retention-days: 14
