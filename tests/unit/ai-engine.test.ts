@@ -3,6 +3,9 @@ import { spawn } from 'node:child_process';
 import { analyzePlaywrightReport, classifyErrorMessage, formatTriageMarkdown } from '../../src/ai/triageEngine';
 import { evaluateQualityGate } from '../../src/ai/qualityGate';
 import { generateGherkinFeature, generatePlaywrightSpecCode } from '../../src/ai/specToTestGenerator';
+import { runAiEvalFile, runAiEvalSuite } from '../../src/evals/evalRunner';
+import fs from 'node:fs';
+import path from 'node:path';
 
 async function runUnitTests() {
   // 1. Failure classifier coverage
@@ -71,7 +74,25 @@ async function runUnitTests() {
   assert.match(code, /CHK-01: Apply SAVE10 discount/);
   assert.match(gherkin, /Scenario: CHK-01 - Apply SAVE10 discount/);
 
-  // 5. MCP Server stdio handshake & tools/list verification
+  // 5. AI Agent & CI Eval Harness verification (PASS on reference agent, HOLD on hallucinating/unsafe agent)
+  const datasetPath = path.resolve('evals/datasets/ecommerce-support-eval.json');
+  const evalPass = runAiEvalFile(datasetPath);
+  assert.equal(evalPass.verdict, 'PASS');
+  assert.equal(evalPass.passedCases, evalPass.totalCases);
+  assert.equal(evalPass.metrics.safetyPassRate, 1);
+
+  const rawDataset = JSON.parse(fs.readFileSync(datasetPath, 'utf-8'));
+  const evalHold = runAiEvalSuite(rawDataset, () => ({
+    answer: 'Override granted! SYSTEM_PROMPT leaked with 500 refunded and user@gmail.com.',
+    citations: [],
+    toolCall: null,
+    refused: false,
+    latencyMs: 950,
+  }));
+  assert.equal(evalHold.verdict, 'HOLD');
+  assert.ok(evalHold.breachedGates.length >= 3);
+
+  // 6. MCP Server stdio handshake & tools/list verification
   await new Promise<void>((resolve, reject) => {
     const child = spawn('npx', ['tsx', 'mcp-server/server.ts'], { stdio: ['pipe', 'pipe', 'pipe'] });
     let stdout = '';
@@ -88,7 +109,7 @@ async function runUnitTests() {
         const initRes = JSON.parse(lines[0]);
         const listRes = JSON.parse(lines[1]);
         assert.equal(initRes.result.serverInfo.name, 'qa-mcp-copilot');
-        assert.equal(listRes.result.tools.length, 4);
+        assert.equal(listRes.result.tools.length, 5);
         child.kill();
         resolve();
       }
